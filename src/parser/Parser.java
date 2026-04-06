@@ -108,3 +108,4 @@ public class Parser implements IParser {
         consumeNewlineOrEOF();
         return new PrintInstruction(expr);
     }
+}

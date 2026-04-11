@@ -294,20 +294,6 @@ Values are equal
 
 ---
 
-## Team Contributions
-
-All three members contributed equally. Work was divided by pipeline stage, but every member understands the full codebase (required for viva).
-
-| Member | Primary Responsibility | Files |
-|---|---|---|
-| **Member 1** | Tokenizer — Lexical analysis | `tokenizer/ITokenizer.java`, `tokenizer/TokenType.java`, `tokenizer/Token.java`, `tokenizer/Tokenizer.java` |
-| **Member 2** | AST — Expression tree nodes | `ast/Expression.java`, `ast/NumberNode.java`, `ast/StringNode.java`, `ast/VariableNode.java`, `ast/BinaryOpNode.java` |
-| **Member 3** | Parser · Interpreter · Instructions · Environment | `parser/`, `interpreter/`, `instructions/`, `environment/`, `src/Main.java` |
-
-> Each member can walk through the full pipeline end-to-end and explain every design decision.
-
----
-
 ## OOP Design Highlights
 
 - **Interface-driven design** — `Expression`, `Instruction`, `ITokenizer`, and `IParser` decouple each pipeline stage

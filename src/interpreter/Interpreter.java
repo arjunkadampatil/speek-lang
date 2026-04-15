@@ -2,12 +2,11 @@ package interpreter;
 
 import environment.Environment;
 import instructions.Instruction;
+import java.util.List;
 import parser.IParser;
 import parser.Parser;
 import tokenizer.ITokenizer;
 import tokenizer.Tokenizer;
-
-import java.util.List;
 
 /**
  * Interpreter — The top-level orchestrator that connects the pipeline steps.

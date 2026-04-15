@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # SPEEK Interpreter
 
 > **Simple Plain English Execution Kit** — A fully working interpreter for a custom scripting language, built in pure Java using clean OOP design principles.
@@ -305,6 +304,3 @@ Values are equal
 ---
 
 *Sitare University — Advanced Object-Oriented Programming in Java*
-=======
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/kPCOqlbB)
->>>>>>> 95dd72920fc25d49972706f2a76acc24e8f1de00

@@ -57,6 +57,7 @@ speek-interpreter/
 │   │   └── RepeatInstruction.java       ← Handles: repeat N times
 │   │
 │   ├── parser/
+│   │   └── IParser.java                 ← Interface for Parser
 │   │   └── Parser.java                  ← Converts List<Token> → List<Instruction>
 │   │
 │   └── interpreter/

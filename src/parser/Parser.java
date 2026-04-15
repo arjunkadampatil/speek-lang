@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Parser — Converts the flat list of Tokens into a list of Instructions.
  */
-public class Parser{
+public class Parser implements IParser{
 
     private final List<Token> tokens; // the flat list from the Tokenizer
     private int pos;                  // which token we are currently looking at

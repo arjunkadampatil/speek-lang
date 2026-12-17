@@ -1,0 +1,14 @@
+# else if chains
+define grade with score
+    if score is at least 90 then
+        give back "A"
+    else if score is at least 75 then
+        give back "B"
+    else if score is at least 50 then
+        give back "C"
+    else
+        give back "Fail"
+
+say "92 -> " + call grade with 92
+say "80 -> " + call grade with 80
+say "41 -> " + call grade with 41

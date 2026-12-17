@@ -1,0 +1,6 @@
+# While loop: count down to zero
+let n be 5
+while n is greater than 0
+    say n
+    let n be n - 1
+say "Liftoff!"

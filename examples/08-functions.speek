@@ -1,0 +1,10 @@
+# Functions: define once, call anywhere
+define greet with name
+    say "Hello, " + name + "!"
+
+define add with a and b
+    give back a + b
+
+call greet with "Sitare"
+let total be call add with 2 and 3
+say "2 + 3 = " + total

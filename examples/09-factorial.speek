@@ -1,0 +1,10 @@
+# Recursion: a function that calls itself
+define factorial with n
+    if n is at most 1 then
+        give back 1
+    give back n * call factorial with n - 1
+
+let i be 1
+while i is at most 6
+    say i + "! = " + call factorial with i
+    let i be i + 1

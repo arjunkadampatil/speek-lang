@@ -1,0 +1,10 @@
+# Nested blocks: a multiplication table
+let row be 1
+while row is at most 3
+    let col be 1
+    let line be ""
+    while col is at most 5
+        let line be line + row * col + " "
+        let col be col + 1
+    say line
+    let row be row + 1

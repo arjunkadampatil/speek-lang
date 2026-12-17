@@ -1,51 +1,14 @@
 package dev.speek.tokenizer;
 
-/**
- * TokenType — Every possible kind of "word" (token) in the SPEEK language.
- *
- * The Tokenizer scans raw source code and labels each piece
- * with one of these types. The Parser then uses these labels
- * to understand the structure of the program.
- *
- * SPEEK keywords:
- *   let x be 10        → variable assignment
- *   say x              → print
- *   if x is greater than 5 then → conditional
- *   repeat 3 times     → loop
- */
 public enum TokenType {
+    LET, BE, SAY, IF, THEN, ELSE, REPEAT, TIMES, WHILE, DEFINE, WITH, CALL, GIVE, BACK, AND,
+    IS, GREATER, LESS, THAN, AT, LEAST, MOST, EQUAL, NOT, TO,
 
-    // ── Keywords ──────────────────────────────────────────────────────────
-    LET,            // "let"
-    BE,             // "be"
-    SAY,            // "say"
-    IF,             // "if"
-    IS,             // "is"
-    GREATER,        // "greater"
-    THAN,           // "than"
-    LESS,           // "less"
-    THEN,           // "then"
-    REPEAT,         // "repeat"
-    TIMES,          // "times"
-    ELSE,           // "else"
+    NUMBER, STRING, IDENTIFIER,
 
-    // ── Literals ──────────────────────────────────────────────────────────
-    NUMBER,         // e.g. 10, 3.14
-    STRING,         // e.g. "hello"
+    PLUS, MINUS, STAR, SLASH,
+    EQUAL_EQUAL, BANG_EQUAL, LT, GT, LTE, GTE,
+    LPAREN, RPAREN, COMMA,
 
-    // ── Identifiers ───────────────────────────────────────────────────────
-    IDENTIFIER,     // variable names: x, result, score, etc.
-
-    // ── Arithmetic Operators ──────────────────────────────────────────────
-    PLUS,           // +
-    MINUS,          // -
-    STAR,           // *
-    SLASH,          // /
-
-    // ── Comparison Operators ──────────────────────────────────────────────
-    EQUAL_EQUAL,    // ==  (bonus: equality check)
-
-    // ── Structural ────────────────────────────────────────────────────────
-    NEWLINE,        // end of a line
-    EOF             // end of file / source string
+    NEWLINE, INDENT, DEDENT, EOF
 }

@@ -1,221 +1,282 @@
 package dev.speek.tokenizer;
 
+import dev.speek.error.SpeekException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 
-/**
- * Tokenizer — Converts raw SPEEK source code into a list of Tokens.
- *
- * HOW IT WORKS (Step 1 of the pipeline):
- *   The Tokenizer reads the source string character by character.
- *   When it recognises a complete "word" or symbol it creates a Token
- *   and adds it to the list. At the end it appends an EOF token.
- *
- * SPEEK tokens it recognises:
- *   Keywords  : let, be, say, if, is, greater, than, less, then, repeat, times
- *   Numbers   : sequences of digits, optionally with a decimal point
- *   Strings   : text enclosed in double quotes "like this"
- *   Operators : + - * / ==
- *   Identifiers: variable names (letters/digits, must start with a letter)
- *   Newlines  : end-of-line markers (the Parser uses these as statement ends)
- */
 public class Tokenizer implements ITokenizer {
 
-    private final String source;    // the full source code to tokenize
-    private int pos;                // current character position
-    private int line;               // current line number (1-based)
-    private int lineStart;          // index where the current line started
-    private final List<Token> tokens; // tokens built up during scanning
+    private static final int TAB_WIDTH = 4;
 
-    /**
-     * Create a Tokenizer for the given source code string.
-     *
-     * @param source the complete SPEEK program text
-     */
+    private static final Map<String, TokenType> KEYWORDS = Map.ofEntries(
+            Map.entry("let", TokenType.LET),
+            Map.entry("be", TokenType.BE),
+            Map.entry("say", TokenType.SAY),
+            Map.entry("if", TokenType.IF),
+            Map.entry("then", TokenType.THEN),
+            Map.entry("else", TokenType.ELSE),
+            Map.entry("repeat", TokenType.REPEAT),
+            Map.entry("times", TokenType.TIMES),
+            Map.entry("while", TokenType.WHILE),
+            Map.entry("define", TokenType.DEFINE),
+            Map.entry("with", TokenType.WITH),
+            Map.entry("call", TokenType.CALL),
+            Map.entry("give", TokenType.GIVE),
+            Map.entry("back", TokenType.BACK),
+            Map.entry("and", TokenType.AND),
+            Map.entry("is", TokenType.IS),
+            Map.entry("greater", TokenType.GREATER),
+            Map.entry("less", TokenType.LESS),
+            Map.entry("than", TokenType.THAN),
+            Map.entry("at", TokenType.AT),
+            Map.entry("least", TokenType.LEAST),
+            Map.entry("most", TokenType.MOST),
+            Map.entry("equal", TokenType.EQUAL),
+            Map.entry("not", TokenType.NOT),
+            Map.entry("to", TokenType.TO));
+
+    private final String source;
+    private final List<Token> tokens = new ArrayList<>();
+    private final List<SpeekException> errors = new ArrayList<>();
+    private final Deque<Integer> indents = new ArrayDeque<>();
+    private int pos;
+    private int line = 1;
+    private int lineStart;
+    private boolean atLineStart = true;
+    private boolean lineHasTokens;
+
     public Tokenizer(String source) {
         this.source = source;
-        this.pos = 0;
-        this.line = 1;
-        this.lineStart = 0;
-        this.tokens = new ArrayList<>();
+        indents.push(0);
     }
 
-    /**
-     * Scan the entire source and return the complete list of tokens.
-     * The last token in the list is always EOF.
-     *
-     * @return list of tokens representing the source program
-     */
+    @Override
     public List<Token> tokenize() {
         while (pos < source.length()) {
-            char c = source.charAt(pos);
-
-            // ── Skip spaces and tabs (not newlines) ──────────────────────
-            if (c == ' ' || c == '\t' || c == '\r') {
-                pos++;
-                continue;
+            if (atLineStart) {
+                atLineStart = false;
+                handleIndentation();
+                if (pos >= source.length()) {
+                    break;
+                }
             }
-
-            // ── Newline marks the end of a statement ─────────────────────
-            if (c == '\n') {
-                tokens.add(new Token(TokenType.NEWLINE, "\\n", line, pos - lineStart));
-                line++;
-                pos++;
-                lineStart = pos;
-                continue;
-            }
-
-            // ── Skip comments: lines starting with # ─────────────────────
-            if (c == '#') {
-                skipToEndOfLine();
-                continue;
-            }
-
-            // ── String literal: "hello world" ────────────────────────────
-            if (c == '"') {
-                readString();
-                continue;
-            }
-
-            // ── Number literal: 42 or 3.14 ───────────────────────────────
-            if (Character.isDigit(c)) {
-                readNumber();
-                continue;
-            }
-
-            // ── Two-character operator: == ────────────────────────────────
-            if (c == '=' && peek(1) == '=') {
-                tokens.add(new Token(TokenType.EQUAL_EQUAL, "==", line, pos - lineStart));
-                pos += 2;
-                continue;
-            }
-
-            // ── Single-character operators ────────────────────────────────
-            if (c == '+') { tokens.add(new Token(TokenType.PLUS,  "+", line, pos - lineStart)); pos++; continue; }
-            if (c == '-') { tokens.add(new Token(TokenType.MINUS, "-", line, pos - lineStart)); pos++; continue; }
-            if (c == '*') { tokens.add(new Token(TokenType.STAR,  "*", line, pos - lineStart)); pos++; continue; }
-            if (c == '/') { tokens.add(new Token(TokenType.SLASH, "/", line, pos - lineStart)); pos++; continue; }
-
-            // ── Keyword or identifier ─────────────────────────────────────
-            if (Character.isLetter(c)) {
-                readWord();
-                continue;
-            }
-
-            // ── Unknown character — report clearly and skip ───────────────
-            System.err.println("[Tokenizer] Warning: unknown character '" + c
-                    + "' on line " + line + " — skipping.");
-            pos++;
+            scanToken(source.charAt(pos));
         }
-
-        tokens.add(new Token(TokenType.EOF, "", line, pos - lineStart));
+        if (lineHasTokens) {
+            add(TokenType.NEWLINE, "\n", column());
+        }
+        while (indents.peek() > 0) {
+            indents.pop();
+            add(TokenType.DEDENT, "", column());
+        }
+        add(TokenType.EOF, "", column());
+        if (!errors.isEmpty()) {
+            throw errors.get(0);
+        }
         return tokens;
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // Private helper methods
-    // ─────────────────────────────────────────────────────────────────────
+    @Override
+    public List<Token> tokens() {
+        return tokens;
+    }
 
-    /**
-     * Read a word (sequence of letters/digits) and decide whether it is
-     * a keyword or an identifier (variable name).
-     */
+    @Override
+    public List<SpeekException> errors() {
+        return errors;
+    }
+
+    private void handleIndentation() {
+        int width = 0;
+        int p = pos;
+        while (p < source.length()) {
+            char c = source.charAt(p);
+            if (c == ' ') {
+                width++;
+            } else if (c == '\t') {
+                width += TAB_WIDTH - (width % TAB_WIDTH);
+            } else if (c != '\r') {
+                break;
+            }
+            p++;
+        }
+        boolean blank = p >= source.length() || source.charAt(p) == '\n' || source.charAt(p) == '#';
+        pos = p;
+        if (blank) {
+            return;
+        }
+        int current = indents.peek();
+        if (width > current) {
+            indents.push(width);
+            add(TokenType.INDENT, "", column());
+        } else if (width < current) {
+            while (indents.peek() > width) {
+                indents.pop();
+                add(TokenType.DEDENT, "", column());
+            }
+            if (indents.peek() != width) {
+                errors.add(SpeekException.lexical(
+                        "Indentation does not match any outer block. Use the same indentation as an earlier line.",
+                        line, column()));
+            }
+        }
+    }
+
+    private void scanToken(char c) {
+        switch (c) {
+            case ' ', '\t', '\r' -> pos++;
+            case '\n' -> {
+                if (lineHasTokens) {
+                    add(TokenType.NEWLINE, "\n", column());
+                }
+                pos++;
+                line++;
+                lineStart = pos;
+                atLineStart = true;
+                lineHasTokens = false;
+            }
+            case '#' -> {
+                while (pos < source.length() && source.charAt(pos) != '\n') {
+                    pos++;
+                }
+            }
+            case '"' -> readString();
+            case '+' -> single(TokenType.PLUS);
+            case '-' -> single(TokenType.MINUS);
+            case '*' -> single(TokenType.STAR);
+            case '/' -> single(TokenType.SLASH);
+            case '(' -> single(TokenType.LPAREN);
+            case ')' -> single(TokenType.RPAREN);
+            case ',' -> single(TokenType.COMMA);
+            case '=' -> {
+                if (peek(1) == '=') {
+                    pair(TokenType.EQUAL_EQUAL);
+                } else {
+                    unexpected(c, "Use 'let x be ...' to assign, or '==' to compare.");
+                }
+            }
+            case '!' -> {
+                if (peek(1) == '=') {
+                    pair(TokenType.BANG_EQUAL);
+                } else {
+                    unexpected(c, "Did you mean '!='?");
+                }
+            }
+            case '<' -> {
+                if (peek(1) == '=') {
+                    pair(TokenType.LTE);
+                } else {
+                    single(TokenType.LT);
+                }
+            }
+            case '>' -> {
+                if (peek(1) == '=') {
+                    pair(TokenType.GTE);
+                } else {
+                    single(TokenType.GT);
+                }
+            }
+            default -> {
+                if (Character.isDigit(c)) {
+                    readNumber();
+                } else if (Character.isLetter(c) || c == '_') {
+                    readWord();
+                } else {
+                    unexpected(c, null);
+                }
+            }
+        }
+    }
+
+    private void single(TokenType type) {
+        add(type, String.valueOf(source.charAt(pos)), column());
+        pos++;
+    }
+
+    private void pair(TokenType type) {
+        add(type, source.substring(pos, pos + 2), column());
+        pos += 2;
+    }
+
+    private void unexpected(char c, String hint) {
+        String message = "Unexpected character '" + c + "'." + (hint == null ? "" : " " + hint);
+        errors.add(SpeekException.lexical(message, line, column()));
+        pos++;
+    }
+
     private void readWord() {
         int start = pos;
-        int col = pos - lineStart;
-        while (pos < source.length() && Character.isLetterOrDigit(source.charAt(pos))) {
+        int col = column();
+        while (pos < source.length()
+                && (Character.isLetterOrDigit(source.charAt(pos)) || source.charAt(pos) == '_')) {
             pos++;
         }
         String word = source.substring(start, pos);
-
-        // Map the word to a keyword token type, or IDENTIFIER if unknown
-        TokenType type = getKeywordType(word);
-        tokens.add(new Token(type, word, line, col));
+        add(KEYWORDS.getOrDefault(word.toLowerCase(), TokenType.IDENTIFIER), word, col);
     }
 
-    /**
-     * Return the TokenType for a SPEEK keyword, or IDENTIFIER if the word
-     * is not a keyword.
-     */
-    private TokenType getKeywordType(String word) {
-        switch (word.toLowerCase()) {
-            case "let":     return TokenType.LET;
-            case "be":      return TokenType.BE;
-            case "say":     return TokenType.SAY;
-            case "if":      return TokenType.IF;
-            case "is":      return TokenType.IS;
-            case "greater": return TokenType.GREATER;
-            case "than":    return TokenType.THAN;
-            case "less":    return TokenType.LESS;
-            case "then":    return TokenType.THEN;
-            case "repeat":  return TokenType.REPEAT;
-            case "times":   return TokenType.TIMES;
-            case "else":    return TokenType.ELSE;
-            default:        return TokenType.IDENTIFIER;
-        }
-    }
-
-    /**
-     * Read a number literal (integer or decimal) and emit a NUMBER token.
-     */
     private void readNumber() {
         int start = pos;
-        int col = pos - lineStart;
+        int col = column();
         while (pos < source.length() && Character.isDigit(source.charAt(pos))) {
             pos++;
         }
-        // Handle optional decimal part
-        if (pos < source.length() && source.charAt(pos) == '.'
-                && pos + 1 < source.length() && Character.isDigit(source.charAt(pos + 1))) {
-            pos++; // consume '.'
+        if (peek(0) == '.' && Character.isDigit(peek(1))) {
+            pos++;
             while (pos < source.length() && Character.isDigit(source.charAt(pos))) {
                 pos++;
             }
         }
-        tokens.add(new Token(TokenType.NUMBER, source.substring(start, pos), line, col));
+        add(TokenType.NUMBER, source.substring(start, pos), col);
     }
 
-    /**
-     * Read a string literal enclosed in double quotes and emit a STRING token.
-     * The stored value does NOT include the surrounding quote characters.
-     */
     private void readString() {
-        int col = pos - lineStart;
-        pos++; // skip opening "
-        int start = pos;
-        while (pos < source.length() && source.charAt(pos) != '"') {
-            if (source.charAt(pos) == '\n') {
-                throw new RuntimeException(
-                    "[Tokenizer] Unterminated string literal on line " + line);
+        int col = column();
+        pos++;
+        StringBuilder text = new StringBuilder();
+        while (pos < source.length() && source.charAt(pos) != '"' && source.charAt(pos) != '\n') {
+            char c = source.charAt(pos);
+            if (c == '\\' && pos + 1 < source.length()) {
+                char next = source.charAt(pos + 1);
+                switch (next) {
+                    case 'n' -> text.append('\n');
+                    case 't' -> text.append('\t');
+                    case '"' -> text.append('"');
+                    case '\\' -> text.append('\\');
+                    default -> text.append(c).append(next);
+                }
+                pos += 2;
+            } else {
+                text.append(c);
+                pos++;
             }
-            pos++;
         }
-        if (pos >= source.length()) {
-            throw new RuntimeException(
-                "[Tokenizer] Unterminated string literal on line " + line);
+        if (pos >= source.length() || source.charAt(pos) == '\n') {
+            errors.add(SpeekException.lexical("Unterminated string. Add a closing \" before the end of the line.",
+                    line, col));
+            return;
         }
-        String text = source.substring(start, pos);
-        pos++; // skip closing "
-        tokens.add(new Token(TokenType.STRING, text, line, col));
+        pos++;
+        add(TokenType.STRING, text.toString(), col);
     }
 
-    /**
-     * Skip all characters until (and including) the end of the current line.
-     * Used to ignore comment lines that start with '#'.
-     */
-    private void skipToEndOfLine() {
-        while (pos < source.length() && source.charAt(pos) != '\n') {
-            pos++;
-        }
-    }
-
-    /**
-     * Peek at the character that is 'offset' positions ahead of the current
-     * position without consuming any characters. Returns '\0' if out of bounds.
-     */
     private char peek(int offset) {
         int index = pos + offset;
-        if (index >= source.length()) return '\0';
-        return source.charAt(index);
+        return index < source.length() ? source.charAt(index) : '\0';
+    }
+
+    private int column() {
+        return pos - lineStart + 1;
+    }
+
+    private void add(TokenType type, String value, int col) {
+        tokens.add(new Token(type, value, line, col));
+        if (type != TokenType.INDENT && type != TokenType.DEDENT && type != TokenType.NEWLINE
+                && type != TokenType.EOF) {
+            lineHasTokens = true;
+        }
     }
 }

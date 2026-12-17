@@ -1,69 +1,45 @@
 package dev.speek.instructions;
 
+import dev.speek.ast.AbstractNode;
 import dev.speek.ast.Expression;
+import dev.speek.ast.Node;
 import dev.speek.environment.Environment;
+import dev.speek.error.SpeekException;
+import dev.speek.runtime.ExecutionContext;
+import dev.speek.runtime.Values;
 import java.util.List;
 
-/**
- * RepeatInstruction — Handles fixed-count loops.
- *
- * SPEEK syntax:
- *   repeat 3 times
- *     say "hello"
- *
- *   repeat 4 times
- *     say i
- *     let i be i + 1
- *
- * HOW IT WORKS:
- *   1. Evaluate the count expression to get the number of iterations
- *   2. Execute all body instructions, repeated that many times
- *
- * The count must evaluate to a number. Each iteration re-executes
- * all instructions in the body, so variables modified in the body
- * (like a counter) carry over to the next iteration.
- */
-public class RepeatInstruction implements Instruction {
+public class RepeatInstruction extends AbstractNode implements Instruction {
 
-    private final Expression<?> countExpression; // how many times to repeat
-    private final List<Instruction> body;     // instructions to repeat
+    private final Expression<?> count;
+    private final Block body;
 
-    /**
-     * Create a RepeatInstruction.
-     *
-     * @param countExpression  expression for the number of repetitions
-     * @param body             the list of instructions to run each iteration
-     */
-    public RepeatInstruction(Expression<?> countExpression, List<Instruction> body) {
-        this.countExpression = countExpression;
+    public RepeatInstruction(Expression<?> count, Block body, int line, int column) {
+        super(line, column);
+        this.count = count;
         this.body = body;
     }
 
-    /**
-     * Evaluate the count and run the body that many times.
-     */
     @Override
-    public void execute(Environment<?> env) {
-        // Evaluate how many times to loop
-        Object countValue = countExpression.evaluate(env);
-
-        if (!(countValue instanceof Double)) {
-            throw new RuntimeException(
-                "[Runtime] 'repeat' count must be a number, got: " + countValue);
+    public void execute(Environment<Object> env, ExecutionContext ctx) {
+        Object value = count.evaluate(env, ctx);
+        if (!(value instanceof Double d) || d < 0 || d != Math.rint(d)) {
+            throw SpeekException.runtime("'repeat' needs a whole number of zero or more, but got "
+                    + Values.describe(value) + ".", count.line(), count.column());
         }
-
-        int count = (int) Math.round((Double) countValue);
-
-        // Run the body 'count' times
-        for (int i = 0; i < count; i++) {
-            for (Instruction instruction : body) {
-                instruction.execute(env);
-            }
+        for (long i = 0; i < d; i++) {
+            ctx.loopIteration(this);
+            body.execute(env, ctx);
         }
     }
 
     @Override
-    public String toString() {
-        return "RepeatInstruction(count=" + countExpression + ", body=" + body + ")";
+    public String type() {
+        return "Repeat";
+    }
+
+    @Override
+    public List<? extends Node> children() {
+        return List.of(count, body);
     }
 }

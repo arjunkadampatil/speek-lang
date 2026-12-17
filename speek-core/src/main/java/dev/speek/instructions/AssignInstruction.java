@@ -1,50 +1,40 @@
 package dev.speek.instructions;
 
+import dev.speek.ast.AbstractNode;
 import dev.speek.ast.Expression;
+import dev.speek.ast.Node;
 import dev.speek.environment.Environment;
+import dev.speek.runtime.ExecutionContext;
+import java.util.List;
 
-/**
- * AssignInstruction — Handles variable assignment.
- *
- * SPEEK syntax:
- *   let x be 10
- *   let result be x + y * 2
- *
- * HOW IT WORKS:
- *   1. Evaluate the expression on the right side of "be"
- *   2. Store the result in the Environment under the given variable name
- *
- * If the variable already exists its old value is overwritten.
- * If it does not exist yet it is created.
- */
-public class AssignInstruction implements Instruction {
+public class AssignInstruction extends AbstractNode implements Instruction {
 
-    private final String variableName; // the name to assign to (e.g. "x")
-    private final Expression<?> expression; // the expression to evaluate (e.g. x + y * 2)
+    private final String variableName;
+    private final Expression<?> expression;
 
-    /**
-     * Create an AssignInstruction.
-     *
-     * @param variableName  the name of the variable being assigned
-     * @param expression    the expression whose value will be stored
-     */
-    public AssignInstruction(String variableName, Expression<?> expression) {
+    public AssignInstruction(String variableName, Expression<?> expression, int line, int column) {
+        super(line, column);
         this.variableName = variableName;
         this.expression = expression;
     }
 
-    /**
-     * Evaluate the expression and store the result in the Environment.
-     */
     @Override
-    @SuppressWarnings("unchecked")
-    public void execute(Environment<?> env) {
-        Object value = expression.evaluate(env); // evaluate right-hand side
-        ((Environment<Object>) env).set(variableName, value);            // store in the variable store
+    public void execute(Environment<Object> env, ExecutionContext ctx) {
+        env.set(variableName, expression.evaluate(env, ctx));
     }
 
     @Override
-    public String toString() {
-        return "AssignInstruction(" + variableName + " = " + expression + ")";
+    public String type() {
+        return "Let";
+    }
+
+    @Override
+    public String label() {
+        return variableName;
+    }
+
+    @Override
+    public List<? extends Node> children() {
+        return List.of(expression);
     }
 }

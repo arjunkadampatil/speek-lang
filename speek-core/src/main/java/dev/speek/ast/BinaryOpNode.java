@@ -1,110 +1,83 @@
 package dev.speek.ast;
 
 import dev.speek.environment.Environment;
+import dev.speek.error.SpeekException;
+import dev.speek.runtime.ExecutionContext;
+import dev.speek.runtime.Values;
+import java.util.List;
 
-/**
- * BinaryOpNode — An internal tree node representing an operation between two expressions.
- *
- * This is the most important AST node. It handles:
- *   Arithmetic : + - * /
- *   Comparison : > < ==
- *
- * WHY A TREE?
- *   For  x + y * 2  the tree looks like:
- *
- *          BinaryOpNode("+")
- *         /                \
- *   VariableNode("x")   BinaryOpNode("*")
- *                        /             \
- *               VariableNode("y")   NumberNode(2)
- *
- *   The * node is DEEPER, so it evaluates FIRST — giving us correct
- *   operator precedence without any extra logic. The tree shape does the work.
- *
- * EVALUATION RULE:
- *   1. Evaluate the left child  → get a value
- *   2. Evaluate the right child → get a value
- *   3. Apply the operator       → return the result
- *
- *   Arithmetic operators return a Double.
- *   Comparison operators (> < ==) return a Boolean.
- */
-public class BinaryOpNode implements Expression<Object> {
+public class BinaryOpNode extends AbstractNode implements Expression<Object> {
 
-    private final Expression<?> left;   // left-hand side expression
-    private final String operator;   // the operator: "+", "-", "*", "/", ">", "<", "=="
-    private final Expression<?> right;  // right-hand side expression
+    private final Expression<?> left;
+    private final String operator;
+    private final Expression<?> right;
 
-    /**
-     * Create a BinaryOpNode.
-     *
-     * @param left     left-hand expression
-     * @param operator the operator symbol as a string
-     * @param right    right-hand expression
-     */
-    public BinaryOpNode(Expression<?> left, String operator, Expression<?> right) {
+    public BinaryOpNode(Expression<?> left, String operator, Expression<?> right, int line, int column) {
+        super(line, column);
         this.left = left;
         this.operator = operator;
         this.right = right;
     }
 
-    /**
-     * Evaluate both sides and apply the operator.
-     *
-     * @param env the current variable store (passed through to child nodes)
-     * @return    a Double (arithmetic) or Boolean (comparison)
-     */
     @Override
-    public Object evaluate(Environment<?> env) {
-        // Step 1 & 2: evaluate both sides of the expression
-        Object leftValue  = left.evaluate(env);
-        Object rightValue = right.evaluate(env);
-
-        // Step 3: apply the operator
+    public Object evaluate(Environment<Object> env, ExecutionContext ctx) {
+        Object a = left.evaluate(env, ctx);
+        Object b = right.evaluate(env, ctx);
         switch (operator) {
-
-            // ── Arithmetic — both sides must be numbers ───────────────────
             case "+":
-                return toDouble(leftValue) + toDouble(rightValue);
-            case "-":
-                return toDouble(leftValue) - toDouble(rightValue);
-            case "*":
-                return toDouble(leftValue) * toDouble(rightValue);
-            case "/":
-                double divisor = toDouble(rightValue);
-                if (divisor == 0) {
-                    throw new RuntimeException("[Runtime] Division by zero.");
+                if (a instanceof String || b instanceof String) {
+                    String joined = Values.format(a) + Values.format(b);
+                    ctx.checkString(joined, this);
+                    return joined;
                 }
-                return toDouble(leftValue) / divisor;
-
-            // ── Comparison — returns Boolean ──────────────────────────────
+                return number(a) + number(b);
+            case "-":
+                return number(a) - number(b);
+            case "*":
+                return number(a) * number(b);
+            case "/":
+                double divisor = number(b);
+                if (divisor == 0) {
+                    throw SpeekException.runtime("Cannot divide by zero.", line(), column());
+                }
+                return number(a) / divisor;
             case ">":
-                return toDouble(leftValue) > toDouble(rightValue);
+                return number(a) > number(b);
             case "<":
-                return toDouble(leftValue) < toDouble(rightValue);
+                return number(a) < number(b);
+            case ">=":
+                return number(a) >= number(b);
+            case "<=":
+                return number(a) <= number(b);
             case "==":
-                // Works for both numbers and strings
-                return leftValue.equals(rightValue);
-
+                return a == null ? b == null : a.equals(b);
+            case "!=":
+                return !(a == null ? b == null : a.equals(b));
             default:
-                throw new RuntimeException(
-                    "[Runtime] Unknown operator: '" + operator + "'");
+                throw SpeekException.runtime("Unknown operator '" + operator + "'.", line(), column());
         }
     }
 
-    /**
-     * Convert a value to double, giving a clear error if it is not numeric.
-     */
-    private double toDouble(Object value) {
-        if (value instanceof Double) {
-            return (Double) value;
+    private double number(Object value) {
+        if (value instanceof Double d) {
+            return d;
         }
-        throw new RuntimeException(
-            "[Runtime] Expected a number but got: \"" + value + "\"");
+        throw SpeekException.runtime("Expected a number for '" + operator + "' but found "
+                + Values.describe(value) + ".", line(), column());
     }
 
     @Override
-    public String toString() {
-        return "BinaryOpNode(" + left + " " + operator + " " + right + ")";
+    public String type() {
+        return "BinaryOp";
+    }
+
+    @Override
+    public String label() {
+        return operator;
+    }
+
+    @Override
+    public List<? extends Node> children() {
+        return List.of(left, right);
     }
 }

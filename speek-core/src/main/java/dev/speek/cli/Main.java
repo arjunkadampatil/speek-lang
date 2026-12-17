@@ -1,49 +1,86 @@
 package dev.speek.cli;
 
-
+import dev.speek.ast.AstView;
+import dev.speek.error.ErrorFormatter;
+import dev.speek.error.SpeekException;
 import dev.speek.interpreter.Interpreter;
+import dev.speek.interpreter.RunResult;
+import dev.speek.runtime.ExecutionContext;
+import dev.speek.runtime.Limits;
+import dev.speek.tokenizer.Token;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.Path;
 
-/**
- * Main — The command-line entry point for the SPEEK interpreter.
- *
- * USAGE:
- *   java -cp out main.Main examples/program1.speek
- *
- * The program:
- *   1. Reads the source file path from the command-line argument
- *   2. Loads the file contents into a String
- *   3. Passes the String to the Interpreter to run
- */
 public class Main {
 
+    private static final String USAGE = String.join(System.lineSeparator(),
+            "Usage: speek [--tokens] [--ast] <program.speek>",
+            "",
+            "  --tokens   print the token table instead of running the program",
+            "  --ast      print the syntax tree instead of running the program",
+            "  --help     show this message");
+
     public static void main(String[] args) {
+        System.exit(run(args, System.out, System.err));
+    }
 
-        // ── Validate command-line arguments ──────────────────────────────
-        if (args.length != 1) {
-            System.err.println("Usage: java -cp out main.Main <source-file.speek>");
-            System.err.println("Example: java -cp out main.Main examples/program1.speek");
-            System.exit(1);
+    static int run(String[] args, PrintStream out, PrintStream err) {
+        boolean tokens = false;
+        boolean ast = false;
+        String file = null;
+        for (String arg : args) {
+            switch (arg) {
+                case "--tokens" -> tokens = true;
+                case "--ast" -> ast = true;
+                case "--help", "-h" -> {
+                    out.println(USAGE);
+                    return 0;
+                }
+                default -> {
+                    if (arg.startsWith("--") || file != null) {
+                        err.println("Unknown or extra argument: " + arg);
+                        err.println(USAGE);
+                        return 2;
+                    }
+                    file = arg;
+                }
+            }
+        }
+        if (file == null) {
+            err.println(USAGE);
+            return 2;
         }
 
-        String filePath = args[0];
-
-        // ── Read the source file ──────────────────────────────────────────
-        String sourceCode;
+        String source;
         try {
-            sourceCode = new String(Files.readAllBytes(Paths.get(filePath)));
+            source = Files.readString(Path.of(file), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            System.err.println("Error: Could not read file '" + filePath + "'");
-            System.err.println("Make sure the file exists and the path is correct.");
-            System.exit(1);
-            return; // unreachable but required for compiler
+            err.println("Could not read '" + file + "'. Check that the file exists.");
+            return 2;
         }
 
-        // ── Run the interpreter ───────────────────────────────────────────
-        // We can inject custom implementations here if needed (SOLID: Dependency Injection)
+        boolean inspect = tokens || ast;
         Interpreter interpreter = new Interpreter();
-        interpreter.run(sourceCode);
+        RunResult result = inspect
+                ? interpreter.analyze(source)
+                : interpreter.run(source, new ExecutionContext(out::println, Limits.unlimited()));
+
+        if (tokens) {
+            out.println(String.format("%-6s %-6s %-12s %s", "LINE", "COL", "TYPE", "VALUE"));
+            for (Token t : result.tokens()) {
+                out.println(String.format("%-6d %-6d %-12s %s", t.line(), t.column(), t.type(),
+                        t.value().replace("\n", "\\n")));
+            }
+        }
+        if (ast && result.ok()) {
+            out.print(AstView.program(result.program()).render());
+        }
+        for (SpeekException error : result.errors()) {
+            err.println(ErrorFormatter.format(error, source));
+        }
+        return result.ok() ? 0 : 1;
     }
 }

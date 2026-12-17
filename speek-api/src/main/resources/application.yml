@@ -1,0 +1,40 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json
+  tomcat:
+    max-swallow-size: 64KB
+    threads:
+      max: 50
+
+spring:
+  application:
+    name: speek-api
+  main:
+    banner-mode: off
+  jackson:
+    default-property-inclusion: always
+
+springdoc:
+  api-docs:
+    path: /api/openapi.json
+  swagger-ui:
+    path: /api/docs
+  paths-to-match: /api/**
+
+speek:
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS:}
+  sandbox:
+    timeout-millis: ${SANDBOX_TIMEOUT_MS:2000}
+    max-loop-iterations: ${SANDBOX_MAX_LOOP_ITERATIONS:100000}
+    max-output-chars: ${SANDBOX_MAX_OUTPUT_CHARS:10000}
+    max-string-length: 10000
+    max-call-depth: 100
+    max-code-chars: 10000
+    max-request-bytes: 32768
+    workers: ${SANDBOX_WORKERS:4}
+    queue-size: 16
+    requests-per-minute: ${RATE_LIMIT_PER_MINUTE:30}

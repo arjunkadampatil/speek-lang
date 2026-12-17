@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   testInfo.problems = problems;
 });
 
-test.afterEach(async ({}, testInfo) => {
+test.afterEach(async ({ page: _page }, testInfo) => {
   expect(testInfo.problems).toEqual([]);
 });
 

@@ -1,5 +1,7 @@
 # SPEEK
 
+[![Live demo](https://img.shields.io/badge/live%20demo-speek--lang.vercel.app-4F46E5)](https://speek-lang.vercel.app)
+[![API docs](https://img.shields.io/badge/API%20docs-Swagger%20UI-06B6D4)](https://speek-api.onrender.com/api/docs)
 [![CI](https://github.com/arjunkadampatil/speek-lang/actions/workflows/ci.yml/badge.svg)](https://github.com/arjunkadampatil/speek-lang/actions/workflows/ci.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-4F46E5)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-4F46E5)
@@ -9,7 +11,15 @@
 
 **SPEEK (Simple Plain English Execution Kit) is a scripting language that reads like English. It has a hand-written interpreter in pure Java and a web playground that shows how each program is tokenized, parsed and run.**
 
-**Live demo:** _the link is added here after deployment._ The API runs on Render's free plan, so the first run after a quiet spell can take 30 to 60 seconds while the server wakes up.
+## Live demo
+
+| | URL |
+| --- | --- |
+| Playground | **https://speek-lang.vercel.app** |
+| API | https://speek-api.onrender.com ([health check](https://speek-api.onrender.com/api/health)) |
+| API docs (Swagger UI) | https://speek-api.onrender.com/api/docs |
+
+> **Cold start:** the API runs on Render's free plan, which puts the server to sleep after about 15 minutes without traffic. The first run after that can take 30 to 60 seconds while it wakes up; later runs answer in milliseconds.
 
 ![The SPEEK Playground: typing a program, running it, then viewing its tokens and syntax tree](docs/playground.gif)
 
@@ -27,6 +37,7 @@ while i is at most 6
 
 ## Contents
 
+- [Live demo](#live-demo)
 - [Features](#features)
 - [Screenshots](#screenshots)
 - [Architecture](#architecture)

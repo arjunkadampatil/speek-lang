@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import Editor from './components/Editor';
 import OutputPanel from './components/OutputPanel';
 import TokensTable from './components/TokensTable';
 import Reference from './components/Reference';
@@ -8,6 +7,7 @@ import { examples } from './lib/examples';
 import { decodeHash, encodeCode, shareUrl } from './lib/share';
 import { runCode } from './lib/api';
 
+const Editor = lazy(() => import('./components/Editor'));
 const AstTree = lazy(() => import('./components/AstTree'));
 
 const DEFAULT_EXAMPLE = examples.find((e) => e.id === '08-functions') ?? examples[0];
@@ -36,6 +36,7 @@ export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   const [toast, setToast] = useState(null);
   const [errors, setErrors] = useState([]);
+  const [editorReady, setEditorReady] = useState(false);
   const editorRef = useRef(null);
   const abortRef = useRef(null);
   const codeRef = useRef(code);
@@ -76,6 +77,13 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, [run]);
+
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 1));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const id = idle(() => setEditorReady(true), { timeout: 1500 });
+    return () => cancel(id);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -146,6 +154,10 @@ export default function App() {
         : `Ran in ${result.timeMs} ms`
       : '';
 
+  const codePreview = (
+    <pre className="h-full overflow-auto whitespace-pre-wrap py-2 pl-14 pr-4 font-mono text-sm leading-[1.6] text-slate-700 dark:text-slate-300">{code}</pre>
+  );
+
   const button = 'inline-flex h-10 items-center gap-2 rounded-[12px] px-3 text-sm font-medium transition-colors';
   const ghost = `${button} border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800`;
 
@@ -193,7 +205,7 @@ export default function App() {
             disabled={running}
             className={`${button} bg-primary-600 px-4 text-white shadow-sm hover:bg-primary-700 disabled:opacity-70`}
           >
-            <PlayIcon />Run<kbd className="hidden rounded bg-white/20 px-1.5 py-0.5 font-sans text-[11px] lg:inline">Ctrl ↵</kbd>
+            <PlayIcon />Run<kbd className="hidden rounded bg-primary-800 px-1.5 py-0.5 font-sans text-[11px] lg:inline">Ctrl ↵</kbd>
           </button>
         </div>
       </header>
@@ -205,7 +217,11 @@ export default function App() {
             <span aria-live="polite">{status}</span>
           </div>
           <div className="min-h-0 flex-1">
-            <Editor ref={editorRef} value={code} onChange={onChange} onRun={onRunShortcut} errors={errors} dark={dark} />
+            {editorReady ? (
+              <Suspense fallback={codePreview}>
+                <Editor ref={editorRef} value={code} onChange={onChange} onRun={onRunShortcut} errors={errors} dark={dark} />
+              </Suspense>
+            ) : codePreview}
           </div>
         </section>
 

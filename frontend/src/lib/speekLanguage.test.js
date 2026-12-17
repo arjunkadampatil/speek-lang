@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StringStream } from '@codemirror/language';
-import { speekParser, tokenCategory } from './speekLanguage';
+import { speekParser } from './speekLanguage';
+import { tokenCategory } from './tokens';
 
 function tokens(line) {
   const stream = new StringStream(line, 4, 4);

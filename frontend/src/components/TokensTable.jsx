@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { tokenCategory } from '../lib/speekLanguage';
+import { tokenCategory } from '../lib/tokens';
 
 const STYLES = {
   keyword: 'bg-primary-100 text-primary-700 dark:bg-primary-700/30 dark:text-primary-300',

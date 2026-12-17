@@ -1,0 +1,7 @@
+**/target
+frontend
+docs
+.git
+.github
+**/node_modules
+*.md

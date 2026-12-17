@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: speek-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "30"
+      - key: SANDBOX_TIMEOUT_MS
+        value: "2000"
+      - key: SANDBOX_WORKERS
+        value: "2"
